@@ -33,6 +33,11 @@ final class PillButton: NSButton {
         font = Theme.rounded(13, .bold)
         contentTintColor = .white
         setButtonType(.momentaryPushIn)
+        // Labels stay on one line and the pill never squeezes them; the toolbar makes room instead.
+        cell?.lineBreakMode = .byClipping
+        cell?.usesSingleLineMode = true
+        setContentCompressionResistancePriority(.required, for: .horizontal)
+        setContentHuggingPriority(.required, for: .horizontal)
     }
 
     @available(*, unavailable)

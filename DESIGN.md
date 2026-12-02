@@ -33,8 +33,8 @@ The UI uses only the words in the left column.
 |---|---|---|
 | **Main** | The shared, official version of the project | `origin/main` (or `master`, `develop`…; see §12) |
 | **Branch** | Your own private copy of the project where you make one piece of work | A local branch with **exactly one commit** on top of main |
-| **Commit** | Save your changes into your branch | `git add` + `git commit --amend` (squash) |
-| **Uncommitted changes** | Edits on disk you haven't committed yet | Working tree changes (we never use the staging area) |
+| **Save to Branch** | Save your changes into your branch | `git add` + `git commit --amend` (squash) |
+| **Uncommitted changes** | Edits on disk you haven't saved to your branch yet | Working tree changes (we never use the staging area) |
 | **Get Latest** | Bring in everyone else's changes from main | fetch + rebase every local branch onto `origin/main` |
 | **Upload** | Send your branch to the server so it can be reviewed | `git push --force-with-lease` |
 | **Conflict** | You and someone else both changed the same file | Rebase conflict |
@@ -48,14 +48,14 @@ The UI uses only the words in the left column.
 This is the core idea that keeps everything else simple.
 
 1. **Main is read-only.** The user never commits to main. Local `main` is just a mirror of `origin/main` and is moved to match it on every Get Latest.
-2. **A branch is always exactly one commit on top of the latest main.** The first Commit on a branch creates that commit. Every later Commit amends it.
+2. **A branch is always exactly one commit on top of the latest main.** The first Save to Branch creates that commit. Every later Save to Branch amends it.
 3. **Get Latest rebases that one commit onto the new main.** Because there's only one commit, each conflicting file is decided **once**, not once per historical commit.
 4. **Upload force-pushes the branch.** Since branches are rewritten all the time, every push is a (safe) force push.
 5. **When the branch's changes land in main, the branch disappears** (§10).
 
 ### What happens to the commit message
 
-Because the branch is one commit, its message describes the whole piece of work ("Redo hero sword textures"). The Commit dialog pre-fills the current message; the user can edit it or leave it.
+Because the branch is one commit, its message describes the whole piece of work ("Redo hero sword textures"). The Save to Branch dialog pre-fills the current message; the user can edit it or leave it.
 
 ### Branches made outside the app
 
@@ -100,10 +100,10 @@ One window per repo. The same repo can't be open in two windows; opening it agai
 |---|---|
 | **Branch menu** | All local branches, most recently used first. Each shows its description, upload state, and a badge if it needs attention (needs updating, conflicts waiting). Main is always at the bottom, listed separately. |
 | **New Branch** | Opens the New Branch dialog (§6.2). |
-| **Commit** | Opens the Commit dialog (§6.4). Disabled when there are no uncommitted changes. On main it becomes "Make a Branch for These Changes" (§6.4). |
+| **Save to Branch** | Opens the Save to Branch dialog (§6.4). Disabled when there are no uncommitted changes. On main it becomes "Make a Branch for These Changes" (§6.4). |
 | **Get Latest** | Runs Get Latest (§6.6). Shows a badge with the number of incoming changes found by background checks, e.g. "Get Latest (12)". |
 | **Upload** | Runs Upload (§6.7). Disabled on main, or when there's nothing new to upload. |
-| **Delete Branch** | Trash icon. Hidden on main. |
+| **Delete Branch** | Trash icon. Hidden on main. Asks for confirmation (§6.8). |
 
 ### 5.2 File list (middle)
 
@@ -120,7 +120,7 @@ The list updates live via FSEvents (debounced), so edits made in Photoshop appea
 
 ### 5.3 Footer
 
-For the selected file: state in plain words ("You changed this and haven't committed it"), last modified time, size, whether it's stored in LFS, who else is editing it, and the last person to change it on main (with date).
+For the selected file: state in plain words ("You changed this and haven't saved it to your branch"), last modified time, size, whether it's stored in LFS, who else is editing it, and the last person to change it on main (with date).
 
 With nothing selected: a branch summary. "Branch `jeremy/hero-sword` · 4 files changed · Last Get Latest 2 hours ago · Main has 12 new changes."
 
@@ -128,7 +128,7 @@ With nothing selected: a branch summary. "Branch `jeremy/hero-sword` · 4 files 
 
 A thin bar under the header for situations that need action:
 
-- "You're on main. Changes made here need a branch before they can be committed. **[Make a Branch]**"
+- "You're on main. Changes made here need a branch before they can be saved. **[Make a Branch]**"
 - "Alice is also editing `hero.psd`. **[Details]**"
 - "This branch needs updating. Click Get Latest."
 - "Can't reach the server. **[Diagnose]**"
@@ -158,7 +158,7 @@ The app remembers recent repos (File → Open Recent) and reopens the windows th
 Dialog: description text field, preview of the real branch name, and, if there are uncommitted changes, a choice:
 
 - **Bring my uncommitted changes to the new branch** (the default, and the only option on main: this is the "oops, I started working on main" rescue)
-- **Commit them to the current branch first** (opens the Commit dialog, then creates the new branch)
+- **Save them to the current branch first** (opens the Save to Branch dialog, then creates the new branch)
 
 Steps: fetch → create the branch from the latest `origin/main` → carry over the changes if asked (the same mechanism as Get Latest, so conflicts are handled the same way) → switch to it.
 
@@ -168,31 +168,33 @@ New branches always start from the **latest** main, never from whatever the curr
 
 Picking a branch from the menu switches to it. If there are uncommitted changes, a dialog asks what to do with them:
 
-- **Commit Them Here, Then Switch**: opens the Commit dialog for the current branch; switches after the commit. (Not offered on main, since main can't be committed to.)
+- **Save Them Here, Then Switch**: opens the Save to Branch dialog for the current branch; switches after saving. (Not offered on main, since main can't be saved to.)
 - **Bring Them With Me**: the changes move to the branch you're switching to and stay uncommitted there. If that branch also changed some of the same files, it's handled with the normal conflict screen (§7), using the same mechanism as Get Latest.
 - **Cancel**
 
-The dialog lists the files involved, so it's obvious what's being moved or committed. The same dialog appears anywhere else the app has to leave a branch that has uncommitted changes (Delete Branch, self-cleaning).
+The dialog lists the files involved, so it's obvious what's being moved or saved. The same dialog appears anywhere else the app has to leave a branch that has uncommitted changes (Delete Branch, self-cleaning).
 
 If the target branch was left un-updated because of conflicts during an earlier Get Latest, the conflict screen opens right after switching.
 
 Before switching, check whether any files that will change on disk are open in another app (§12.6).
 
-### 6.4 Commit
+### 6.4 Save to Branch
 
-The Commit dialog:
+The button and dialog are called **Save to Branch**, not Commit: friendlier for artists, and it says where the changes go. (Git's word still appears in the file states, "Changed (committed)", see §17.)
 
-- A list of uncommitted files with checkboxes, **all checked by default**. Unchecking a file leaves it uncommitted. This is a quiet way to skip temp files without teaching anyone about staging.
+The Save to Branch dialog:
+
+- A list of uncommitted files with checkboxes, **all checked by default**. Unchecking a file leaves it uncommitted (not saved to the branch). This is a quiet way to skip temp files without teaching anyone about staging.
 - A message box, pre-filled with the branch's current message (or the branch description, for the first commit).
-- A **Commit** button.
+- A **Save to Branch** button.
 
-On commit, the app:
+On save, the app:
 
-1. Runs the **rules check** (§13) on the checked files. Errors block; warnings ask "Commit anyway?"
+1. Runs the **rules check** (§13) on the checked files. Errors block; warnings ask "Save anyway?"
 2. Writes a backup ref of the old branch commit (§11).
 3. Adds the checked files and creates or amends the single branch commit.
 
-**On main:** Commit isn't allowed. The button reads **"Make a Branch for These Changes"** and opens New Branch with "bring my changes" pre-selected.
+**On main:** Save to Branch isn't allowed. The button reads **"Make a Branch for These Changes"** and opens New Branch with "bring my changes" pre-selected.
 
 ### 6.5 Discard, Remove from Branch, Ignore
 
@@ -221,7 +223,7 @@ After this, the user's uncommitted changes are still uncommitted, and their comm
 
 Enabled when on a branch with something new to upload (branch commit differs from the last uploaded one, or there are uncommitted changes).
 
-1. **Uncommitted changes?** Ask: **Commit and Upload** (opens the Commit dialog) · **Upload Without Them** · **Cancel**.
+1. **Uncommitted changes?** Ask: **Save and Upload** (opens the Save to Branch dialog) · **Upload Without Them** · **Cancel**.
 2. **Get Latest** for the current branch, so conflicts are dealt with now and not by a reviewer.
 3. **Rules check** on the whole branch commit (§13).
 4. **Push** with an explicit force-with-lease against the last SHA *we* uploaded (§14.4). If the server's branch changed under us (someone else pushed to it), stop and explain. Never overwrite.
@@ -237,10 +239,12 @@ Enabled when on a branch with something new to upload (branch commit differs fro
 
 ### 6.8 Delete Branch
 
-- Confirmation states what's at stake: "This branch has 4 changed files that were never uploaded."
-- Switches to main first. If there are uncommitted changes, the dialog from §6.3 appears, with **Discard Them** (backed up) in place of committing, since the branch is going away.
+- A confirmation dialog states what's at stake: "This branch has 4 changed files that were never uploaded."
+- If the branch was ever uploaded, the dialog has a checkbox: **☐ Also delete it on the server**. Unchecked by default. The checkbox's note says what it does: "This also closes its pull request." It's hidden when the branch was never uploaded or the server branch is already gone.
+- Switches to main first. If there are uncommitted changes, the dialog from §6.3 appears, with **Discard Them** (backed up) in place of saving, since the branch is going away.
 - Writes a backup ref, then deletes the local branch.
-- Open question (§17): also delete the branch on the server?
+- If the checkbox was ticked: `git push origin --delete <branch>` with force-with-lease against the last SHA we uploaded (§14.4), so a branch someone else pushed to isn't deleted out from under them. If that fails (offline, or the server branch changed), the local delete still stands; say so and offer **Try Again**.
+- Releases the branch's LFS locks (§9.3).
 
 ---
 
@@ -332,7 +336,7 @@ For files that can't be merged (PSD, FBX, Maya scenes, Unity scenes), warnings a
 - When the user starts editing a lockable file that **someone else** has locked (detected via FSEvents + `git lfs locks`), warn immediately: "`hero.psd` is locked by Alice. Your changes will conflict with hers."
 - Locks are released automatically when the branch is merged and cleaned up (§10), or when the branch is deleted (with confirmation).
 
-Server support: GitHub and GitLab support LFS locking. **Azure DevOps (Azure Repos) reportedly doesn't** (to be verified). On servers without locking, hide the Lock commands and rely on overlap warnings (§9.2). Detect support with a `git lfs locks` call at repo open and cache the result.
+Server support: GitHub and GitLab support LFS locking. **Azure DevOps (Azure Repos) reportedly doesn't** (to be verified). Anything Azure-specific beyond hiding the commands is deferred (§15). On servers without locking, hide the Lock commands and rely on overlap warnings (§9.2). Detect support with a `git lfs locks` call at repo open and cache the result.
 
 ---
 
@@ -355,7 +359,7 @@ Note: you can't detect "merged" with git's ancestry checks when the server squas
 
 **Rule: no operation in this app can destroy work without a backup.**
 
-- **Backup refs.** Before any operation that rewrites or deletes a branch (Commit/amend, Get Latest, Remove from Branch, Delete Branch, self-cleaning), write `refs/frickingit/backup/<branch>/<timestamp>` pointing at the old commit. Before overwriting uncommitted work (Discard, conflict "Use Theirs", Get Latest apply), snapshot the working tree into a commit and back that up too.
+- **Backup refs.** Before any operation that rewrites or deletes a branch (Save to Branch, Get Latest, Remove from Branch, Delete Branch, self-cleaning), write `refs/frickingit/backup/<branch>/<timestamp>` pointing at the old commit. Before overwriting uncommitted work (Discard, conflict "Use Theirs", Get Latest apply), snapshot the working tree into a commit and back that up too.
 - **Recovered Files window** (Window menu). Lists backups by date and operation ("Before Get Latest, Tue 3:41 PM"), lets the user browse files in each and **Restore** a file or a whole branch.
 - **Retention:** 30 days, then pruned in the background. (LFS objects referenced only by backups get pruned with them.)
 - **Discarded untracked files go to the macOS Trash.**
@@ -436,8 +440,9 @@ Record modification times of all affected files at the start of an operation. If
 
 A file at the repo root, read **from `origin/main`** (`git show origin/main:<file>`), not from the user's working copy. Users can't loosen rules by editing it on their branch.
 
-**Name:** `.frickingit` (draft)
-**Format:** JSON5. Foundation can read it natively (`JSONDecoder.allowsJSON5`), so no third-party dependency is needed, and it allows comments and trailing commas, which leads will want. See §17.
+**Name:** `.frickingit`
+**Format:** JSON5. Foundation can read it natively (`JSONDecoder.allowsJSON5`), so no third-party dependency is needed, and it allows comments and trailing commas, which leads will want.
+**Editing:** by hand, in a text editor, by whoever sets up the repo. The app has no rules editor. It reads the file, and if the file is broken it shows the parse error (line and column) in a banner and falls back to the built-in protections (§12.8) only. The example below doubles as the documentation, so every option gets a comment.
 
 ```json5
 {
@@ -458,7 +463,7 @@ A file at the repo root, read **from `origin/main`** (`git show origin/main:<fil
   rules: {
     protectedBranches: ["main", "release/*"],
 
-    // Each rule can be "error" (blocks commit) or "warning" (asks first).
+    // Each rule can be "error" (blocks saving) or "warning" (asks first).
     lowercaseExtensions: "error",
     windowsSafeNames: "error",          // no <>:"|?* , no trailing dots/spaces, no CON/PRN/etc.
     forbiddenCharacters: { chars: "#%&", level: "warning" },
@@ -466,7 +471,7 @@ A file at the repo root, read **from `origin/main`** (`git show origin/main:<fil
     maxFileSizeMB: { size: 50, level: "error", unlessLFS: true },
     requireLFS: { patterns: ["*.psd", "*.fbx", "*.png", "*.wav"], level: "error" },
     forbiddenPaths: [
-      { pattern: "Library/**", message: "Unity's Library folder is generated. Don't commit it." },
+      { pattern: "Library/**", message: "Unity's Library folder is generated. Don't add it to your branch." },
       { pattern: "*.tmp" },
     ],
     restrictedPaths: [
@@ -478,7 +483,7 @@ A file at the repo root, read **from `origin/main`** (`git show origin/main:<fil
 
 The rules engine is a list of small Swift types, each implementing `check(files) -> [Violation]`, so new rules are cheap to add. Messages are written for artists: what's wrong, why, and how to fix it ("Rename `Hero.PNG` to `Hero.png`. **[Rename It For Me]**" where possible).
 
-Rules run on **Commit** (checked files only) and on **Upload** (whole branch commit).
+Rules run on **Save to Branch** (checked files only) and on **Upload** (whole branch commit).
 
 ---
 
@@ -572,6 +577,7 @@ A test harness that builds throwaway repos (a bare "server" plus two clones, "me
 - **Pull request status in the app** (needs per-host APIs and tokens).
 - **Submodules.** v1 detects them and runs `git submodule update --init --recursive` after Get Latest, but doesn't manage them.
 - **Menu bar extra** showing status across all repos.
+- **A lock substitute for Azure DevOps.** If Azure Repos really has no LFS locking, a lightweight "I'm editing this" signal of our own (for example, an early upload that the overlap scan picks up). Deferred until there's a real Azure repo full of unmergeable binaries.
 - **Image diff** for conflicts (side-by-side, onion skin) beyond Quick Look.
 
 ---
@@ -581,19 +587,20 @@ A test harness that builds throwaway repos (a bare "server" plus two clones, "me
 | Question | Decision |
 |---|---|
 | UI framework | AppKit only, no SwiftUI (window and menu customization). |
-| Commits | Manual, through the Commit dialog. Never automatic. |
+| Commits | Manual, through the Save to Branch dialog. Never automatic. |
 | Branch shape | Always squashed to one commit on top of main. |
 | File states | Changed (committed) and Changed (uncommitted). |
-| Uncommitted changes when switching branches | Dialog: commit them here, or bring them to the new branch (§6.3). |
+| Uncommitted changes when switching branches | Dialog: save them here, or bring them to the new branch (§6.3). |
 | Git hosting | GitHub, GitLab, Azure DevOps. |
 | Git LFS | Used. `git-lfs` is bundled in the app (§14.1). |
 | Background updates | Never change the current branch's files without a click (§8). |
+| Commit button name | **Save to Branch** (§6.4). |
+| Deleting a branch | Confirmation dialog, with an unchecked "Also delete it on the server" checkbox when the branch was uploaded (§6.8). |
+| Rules file | `.frickingit` at the repo root, JSON5 (§13). |
+| Rules editing | Hand-edited text file. No in-app editor (§13). |
+| Azure DevOps file locking | Deferred (§9.3, §15). |
+| Minimum macOS | 15 (Sequoia). |
 
 ## 17. Open questions
 
-1. **Deleting a branch:** also delete it on the server? (That closes any open pull request.) Proposal: local only by default, with a checkbox.
-2. **Rules file name and format.** `.frickingit` in JSON5 (no dependencies) vs TOML/YAML (nicer to write, needs a parser library).
-3. **Who writes the rules file?** If it's always a lead or engineer, should the app have a rules editor at all, or only show the rules?
-4. **Name of the Commit button.** "Commit" is a word artists at a company already hear; "Save to Branch" is friendlier. Keep "Commit"?
-5. **Azure DevOps and file locking.** If Azure really has no LFS locking, do the Azure-hosted repos hold many unmergeable binaries? If so, we may want a lightweight "I'm editing this" signal of our own (for example, an early upload that the overlap scan picks up).
-6. **Minimum macOS version.** The project is set to macOS 14. Is that right for the machines artists use?
+1. **File state names.** With the button now called Save to Branch, should the file states follow, e.g. "Saved to branch" / "Not saved yet" instead of "Changed (committed)" / "Changed (uncommitted)"? Same for the "3 uncommitted" status pill.

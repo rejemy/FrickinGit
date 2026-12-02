@@ -316,7 +316,7 @@ final class FileListViewController: NSViewController, NSOutlineViewDataSource, N
     }
 
     @objc private func ignoreClicked(_ sender: Any?) {
-        onNotYet?("Ignore", "This will hide the selected files from FrickinGit so they never get committed.")
+        onNotYet?("Ignore", "This will hide the selected files from FrickinGit so they never get saved to a branch.")
     }
 
     // MARK: - Context menu

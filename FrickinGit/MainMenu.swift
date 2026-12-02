@@ -51,7 +51,7 @@ enum MainMenu {
         // Repository menu (actions go to the key window's RepoWindowController)
         let repoMenu = NSMenu(title: "Repository")
         repoMenu.addItem(withTitle: "New Branch…", action: #selector(RepoWindowController.newBranch(_:)), keyEquivalent: "n")
-        repoMenu.addItem(withTitle: "Commit…", action: #selector(RepoWindowController.commit(_:)), keyEquivalent: "s")
+        repoMenu.addItem(withTitle: "Save to Branch…", action: #selector(RepoWindowController.commit(_:)), keyEquivalent: "s")
         repoMenu.addItem(.separator())
         let latest = repoMenu.addItem(withTitle: "Get Latest", action: #selector(RepoWindowController.getLatest(_:)), keyEquivalent: "l")
         latest.keyEquivalentModifierMask = [.command, .shift]

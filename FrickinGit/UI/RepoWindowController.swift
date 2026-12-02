@@ -149,7 +149,7 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
 
         buttons[.commit]?.isEnabled = uncommitted > 0
         buttons[.commit]?.toolTip = snapshot?.isOnMain == true
-            ? "Changes made on main need a branch before they can be committed."
+            ? "Changes made on main need a branch before they can be saved."
             : "Save your changes into this branch."
 
         let ahead = snapshot?.mainAheadCount ?? 0
@@ -166,9 +166,7 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
         branchPopup.isEnabled = snapshot != nil
 
         buttons[.deleteBranch]?.isEnabled = onBranch
-        if #available(macOS 15.0, *) {
-            items[.deleteBranch]?.isHidden = !onBranch
-        }
+        items[.deleteBranch]?.isHidden = !onBranch
     }
 
     private func updateBanner(_ snapshot: RepoSnapshot?) {
@@ -185,7 +183,7 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
             banner.show("You're not on any branch right now. FrickinGit will be able to fix this for you soon.",
                         style: .warning)
         } else if snapshot.isOnMain && snapshot.uncommittedCount > 0 {
-            banner.show("You're on main. Changes made here need a branch before they can be committed.",
+            banner.show("You're on main. Changes made here need a branch before they can be saved.",
                         style: .info, buttonTitle: "Make a Branch") { [weak self] in self?.newBranch(nil) }
         } else if !snapshot.hasRemote {
             banner.show("This repository isn't connected to a server, so there's nothing to get or upload.",
@@ -283,9 +281,9 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
 
     @objc func commit(_ sender: Any?) {
         if repo.snapshot?.isOnMain == true {
-            notYet("Make a Branch for These Changes", "Changes can't be committed to main. This will make a new branch and bring your changes along.")
+            notYet("Make a Branch for These Changes", "Changes can't be saved to main. This will make a new branch and bring your changes along.")
         } else {
-            notYet("Commit", "This will show your uncommitted files with checkboxes and a message box, then save them into this branch.")
+            notYet("Save to Branch", "This will show your uncommitted files with checkboxes and a message box, then save them into this branch.")
         }
     }
 
@@ -298,7 +296,7 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
     }
 
     @objc func deleteBranch(_ sender: Any?) {
-        notYet("Delete Branch", "This will delete this branch after confirming, keeping a backup for 30 days.")
+        notYet("Delete Branch", "This will delete this branch after confirming, keeping a backup for 30 days. If it was uploaded, you can also delete it on the server.")
     }
 
     @objc func refresh(_ sender: Any?) {
@@ -347,7 +345,7 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
         case .actions:
             // The three main actions share one item so they can be spaced as a group.
             let pills = [
-                button(.commit, "Commit", "checkmark", #selector(commit(_:)),
+                button(.commit, "Save to Branch", "checkmark", #selector(commit(_:)),
                        "Save your changes into this branch.", tint: .systemOrange),
                 button(.getLatest, "Get Latest", "arrow.down", #selector(getLatest(_:)),
                        "Bring in everyone else's changes.", tint: .systemTeal),
