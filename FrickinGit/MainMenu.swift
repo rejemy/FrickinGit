@@ -2,7 +2,7 @@ import AppKit
 
 /// Builds the main menu in code so every item is easy to find and customize.
 enum MainMenu {
-    static func build() -> NSMenu {
+    static func build(recentMenuDelegate: NSMenuDelegate) -> NSMenu {
         let appName = ProcessInfo.processInfo.processName
         let mainMenu = NSMenu()
 
@@ -28,6 +28,10 @@ enum MainMenu {
         // File menu
         let fileMenu = NSMenu(title: "File")
         fileMenu.addItem(withTitle: "Open Repository…", action: #selector(AppDelegate.openRepository(_:)), keyEquivalent: "o")
+        let recentItem = fileMenu.addItem(withTitle: "Open Recent", action: nil, keyEquivalent: "")
+        let recentMenu = NSMenu(title: "Open Recent")
+        recentMenu.delegate = recentMenuDelegate
+        recentItem.submenu = recentMenu
         fileMenu.addItem(.separator())
         fileMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         add(fileMenu, to: mainMenu)
@@ -43,6 +47,21 @@ enum MainMenu {
         editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         add(editMenu, to: mainMenu)
+
+        // Repository menu (actions go to the key window's RepoWindowController)
+        let repoMenu = NSMenu(title: "Repository")
+        repoMenu.addItem(withTitle: "New Branch…", action: #selector(RepoWindowController.newBranch(_:)), keyEquivalent: "n")
+        repoMenu.addItem(withTitle: "Commit…", action: #selector(RepoWindowController.commit(_:)), keyEquivalent: "s")
+        repoMenu.addItem(.separator())
+        let latest = repoMenu.addItem(withTitle: "Get Latest", action: #selector(RepoWindowController.getLatest(_:)), keyEquivalent: "l")
+        latest.keyEquivalentModifierMask = [.command, .shift]
+        let upload = repoMenu.addItem(withTitle: "Upload", action: #selector(RepoWindowController.upload(_:)), keyEquivalent: "u")
+        upload.keyEquivalentModifierMask = [.command, .shift]
+        repoMenu.addItem(.separator())
+        repoMenu.addItem(withTitle: "Refresh", action: #selector(RepoWindowController.refresh(_:)), keyEquivalent: "r")
+        repoMenu.addItem(.separator())
+        repoMenu.addItem(withTitle: "Delete Branch…", action: #selector(RepoWindowController.deleteBranch(_:)), keyEquivalent: "")
+        add(repoMenu, to: mainMenu)
 
         // Window menu
         let windowMenu = NSMenu(title: "Window")
