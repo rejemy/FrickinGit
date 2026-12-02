@@ -72,7 +72,7 @@ final class FileListViewController: NSViewController, NSOutlineViewDataSource, N
         modeControl.target = self
         modeControl.action = #selector(modeChanged(_:))
 
-        summaryLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        summaryLabel.font = Theme.rounded(NSFont.smallSystemFontSize, .medium)
         summaryLabel.textColor = .secondaryLabelColor
 
         let legend = NSStackView(views: [
@@ -104,7 +104,7 @@ final class FileListViewController: NSViewController, NSOutlineViewDataSource, N
 
         emptyLabel.alignment = .center
         emptyLabel.textColor = .secondaryLabelColor
-        emptyLabel.font = .systemFont(ofSize: 15)
+        emptyLabel.font = Theme.rounded(16, .medium)
         emptyLabel.stringValue = "No changes on this branch yet.\nEdit files in the project folder and they'll show up here."
         emptyLabel.translatesAutoresizingMaskIntoConstraints = false
         emptyLabel.isHidden = true
@@ -136,7 +136,7 @@ final class FileListViewController: NSViewController, NSOutlineViewDataSource, N
         let dot = NSImageView(image: Self.dotImage)
         dot.contentTintColor = color
         let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        label.font = Theme.rounded(NSFont.smallSystemFontSize, .medium)
         label.textColor = .secondaryLabelColor
         let stack = NSStackView(views: [dot, label])
         stack.spacing = 4
@@ -403,6 +403,7 @@ final class FileListViewController: NSViewController, NSOutlineViewDataSource, N
         let cell = cellView(for: column.identifier, in: outlineView)
         let text = cell.textField!
         text.textColor = .labelColor
+        text.font = Theme.rounded(13)
         text.alignment = column.identifier == .sizeColumn ? .right : .left
         cell.imageView?.image = nil
         cell.imageView?.contentTintColor = nil
@@ -444,11 +445,13 @@ final class FileListViewController: NSViewController, NSOutlineViewDataSource, N
 
     private func nameWithDetail(_ name: String, detail: String?, struckThrough: Bool = false) -> NSAttributedString {
         let result = NSMutableAttributedString(string: name, attributes: [
+            .font: Theme.rounded(13),
             .foregroundColor: struckThrough ? NSColor.secondaryLabelColor : NSColor.labelColor,
             .strikethroughStyle: struckThrough ? NSUnderlineStyle.single.rawValue : 0,
         ])
         if let detail {
             result.append(NSAttributedString(string: "   " + detail, attributes: [
+                .font: Theme.rounded(12),
                 .foregroundColor: NSColor.tertiaryLabelColor,
             ]))
         }

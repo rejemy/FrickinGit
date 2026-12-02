@@ -6,6 +6,12 @@ import AppKit
 /// UI without screen-recording permission.
 enum DebugSnapshot {
     static func scheduleIfRequested() {
+        // `-DebugAppearance dark|light` forces an appearance for screenshots.
+        switch UserDefaults.standard.string(forKey: "DebugAppearance") {
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        default: break
+        }
         guard let prefix = UserDefaults.standard.string(forKey: "SnapshotTo") else { return }
         let delay = UserDefaults.standard.double(forKey: "SnapshotDelay")
         DispatchQueue.main.asyncAfter(deadline: .now() + (delay > 0 ? delay : 2.5)) {

@@ -32,7 +32,7 @@ final class BannerView: NSView {
         super.init(frame: frameRect)
         wantsLayer = true
 
-        label.font = .systemFont(ofSize: NSFont.systemFontSize)
+        label.font = Theme.rounded(13, .medium)
         label.maximumNumberOfLines = 2
         button.bezelStyle = .push
         button.controlSize = .small

@@ -9,8 +9,11 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private let fileList: FileListViewController
     private let banner = BannerView()
     private let footer = FooterView()
+    private let headerBand = HeaderBandView()
+    private let statusPill = StatusPillView()
     private let branchPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
+    private var buttons: [NSToolbarItem.Identifier: NSButton] = [:]
     private var selectedFile: ChangedFile?
 
     init(repo: Repo) {
@@ -19,7 +22,7 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 960, height: 620),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
@@ -27,18 +30,22 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
         window.representedURL = repo.url
         window.minSize = NSSize(width: 720, height: 420)
         window.toolbarStyle = .expanded
+        // The header band paints the title bar and toolbar area, so make them see-through.
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
         super.init(window: window)
         window.delegate = self
 
         let toolbar = NSToolbar(identifier: "RepoToolbar")
         toolbar.delegate = self
-        toolbar.displayMode = .iconAndLabel
+        toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
         window.toolbar = toolbar
 
         // Assigning a content view controller resizes the window to the controller's view,
         // so restore or set the frame afterwards.
         window.contentViewController = makeContentController()
+        pinBelowTitlebar(window)
         window.setContentSize(NSSize(width: 960, height: 620))
         window.setFrameAutosaveName("RepoWindow:\(repo.url.path)")
         if !window.setFrameUsingName(window.frameAutosaveName) {
@@ -62,8 +69,11 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
 
     // MARK: - Layout
 
+    private let contentStack = NSStackView()
+
     private func makeContentController() -> NSViewController {
-        let stack = NSStackView(views: [banner, fileList.view, footer])
+        let stack = contentStack
+        [banner, fileList.view, footer].forEach(stack.addArrangedSubview)
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 0
@@ -74,10 +84,33 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
         fileList.view.setContentHuggingPriority(.defaultLow, for: .vertical)
         fileList.view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
 
+        let root = NSView()
+        headerBand.translatesAutoresizingMaskIntoConstraints = false
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(headerBand)
+        root.addSubview(stack)
+        NSLayoutConstraint.activate([
+            headerBand.topAnchor.constraint(equalTo: root.topAnchor),
+            headerBand.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            headerBand.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            stack.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            stack.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+        ])
+
         let controller = NSViewController()
-        controller.view = stack
+        controller.view = root
         controller.addChild(fileList)
         return controller
+    }
+
+    /// The content view runs under the title bar; the band fills that area and everything else starts below it.
+    private func pinBelowTitlebar(_ window: NSWindow) {
+        guard let guide = window.contentLayoutGuide as? NSLayoutGuide else { return }
+        NSLayoutConstraint.activate([
+            headerBand.bottomAnchor.constraint(equalTo: guide.topAnchor),
+            contentStack.topAnchor.constraint(equalTo: guide.topAnchor),
+        ])
     }
 
     // MARK: - Window
@@ -102,6 +135,9 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
             rebuildBranchMenu(snapshot)
             fileList.update(files: snapshot.files)
         }
+        let mood = RepoMood(snapshot: snapshot, error: repo.lastError)
+        headerBand.mood = mood
+        statusPill.set(mood: mood)
         updateToolbarState(snapshot)
         updateBanner(snapshot)
         updateFooter()
@@ -111,25 +147,25 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
         let onBranch = snapshot.map { !$0.isOnMain && $0.currentBranch != nil } ?? false
         let uncommitted = snapshot?.uncommittedCount ?? 0
 
-        items[.commit]?.isEnabled = uncommitted > 0
-        items[.commit]?.toolTip = snapshot?.isOnMain == true
+        buttons[.commit]?.isEnabled = uncommitted > 0
+        buttons[.commit]?.toolTip = snapshot?.isOnMain == true
             ? "Changes made on main need a branch before they can be committed."
             : "Save your changes into this branch."
 
         let ahead = snapshot?.mainAheadCount ?? 0
-        items[.getLatest]?.isEnabled = snapshot?.hasRemote ?? false
-        items[.getLatest]?.label = ahead > 0 ? "Get Latest (\(ahead))" : "Get Latest"
+        buttons[.getLatest]?.isEnabled = snapshot?.hasRemote ?? false
+        setTitle(ahead > 0 ? "Get Latest · \(ahead)" : "Get Latest", for: .getLatest)
 
         let hasSomethingToUpload: Bool = {
             guard let snapshot else { return false }
             return uncommitted > 0 || snapshot.uploadState == .notUploaded || snapshot.uploadState == .changedSinceUpload
         }()
-        items[.upload]?.isEnabled = onBranch && hasSomethingToUpload && (snapshot?.hasRemote ?? false)
+        buttons[.upload]?.isEnabled = onBranch && hasSomethingToUpload && (snapshot?.hasRemote ?? false)
 
-        items[.newBranch]?.isEnabled = snapshot != nil
+        buttons[.newBranch]?.isEnabled = snapshot != nil
         branchPopup.isEnabled = snapshot != nil
 
-        items[.deleteBranch]?.isEnabled = onBranch
+        buttons[.deleteBranch]?.isEnabled = onBranch
         if #available(macOS 15.0, *) {
             items[.deleteBranch]?.isHidden = !onBranch
         }
@@ -280,7 +316,7 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
     // MARK: - Toolbar
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.branch, .newBranch, .flexibleSpace, .commit, .getLatest, .upload, .flexibleSpace, .deleteBranch]
+        [.branch, .newBranch, .status, .flexibleSpace, .actions, .deleteBranch]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -295,25 +331,37 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
             item = NSToolbarItem(itemIdentifier: identifier)
             item.label = "Branch"
             item.toolTip = "Switch between your branches."
+            branchPopup.font = Theme.rounded(13, .medium)
+            branchPopup.controlSize = .large
             branchPopup.translatesAutoresizingMaskIntoConstraints = false
             branchPopup.widthAnchor.constraint(greaterThanOrEqualToConstant: 200).isActive = true
             branchPopup.widthAnchor.constraint(lessThanOrEqualToConstant: 320).isActive = true
             item.view = branchPopup
+        case .status:
+            item = NSToolbarItem(itemIdentifier: identifier)
+            item.label = "Status"
+            item.view = statusPill
         case .newBranch:
-            item = button(identifier, "New Branch", "plus.circle", #selector(newBranch(_:)),
+            item = button(identifier, "New Branch", "plus", #selector(newBranch(_:)),
                           "Start a new piece of work on its own branch.")
-        case .commit:
-            item = button(identifier, "Commit", "checkmark.circle", #selector(commit(_:)),
-                          "Save your changes into this branch.")
-        case .getLatest:
-            item = button(identifier, "Get Latest", "arrow.down.circle", #selector(getLatest(_:)),
-                          "Bring in everyone else's changes.")
-        case .upload:
-            item = button(identifier, "Upload", "arrow.up.circle", #selector(upload(_:)),
-                          "Send this branch to the server for review.")
+        case .actions:
+            // The three main actions share one item so they can be spaced as a group.
+            let pills = [
+                button(.commit, "Commit", "checkmark", #selector(commit(_:)),
+                       "Save your changes into this branch.", tint: .systemOrange),
+                button(.getLatest, "Get Latest", "arrow.down", #selector(getLatest(_:)),
+                       "Bring in everyone else's changes.", tint: .systemTeal),
+                button(.upload, "Upload", "arrow.up", #selector(upload(_:)),
+                       "Send this branch to the server for review.", tint: .systemBlue),
+            ].compactMap(\.view)
+            let group = NSStackView(views: pills)
+            group.spacing = 8
+            item = NSToolbarItem(itemIdentifier: identifier)
+            item.label = "Actions"
+            item.view = group
         case .deleteBranch:
-            item = button(identifier, "Delete Branch", "trash", #selector(deleteBranch(_:)),
-                          "Delete this branch.")
+            item = button(identifier, nil, "trash", #selector(deleteBranch(_:)), "Delete this branch.")
+            item.label = "Delete Branch"
         default:
             return nil
         }
@@ -321,23 +369,46 @@ final class RepoWindowController: NSWindowController, NSWindowDelegate, NSToolba
         return item
     }
 
-    private func button(_ id: NSToolbarItem.Identifier, _ label: String, _ symbol: String,
-                        _ action: Selector, _ toolTip: String) -> NSToolbarItem {
+    /// A toolbar item holding a real button: plain, or a filled pill when `tint` is given.
+    private func button(_ id: NSToolbarItem.Identifier, _ title: String?, _ symbol: String,
+                        _ action: Selector, _ toolTip: String, tint: NSColor? = nil) -> NSToolbarItem {
+        let button: NSButton
+        if let tint, let title {
+            button = PillButton(title: title, symbol: symbol, fill: tint, target: self, action: action)
+        } else {
+            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)?
+                .withSymbolConfiguration(.init(pointSize: 13, weight: .bold))
+            button = NSButton(title: title ?? "", image: image ?? NSImage(), target: self, action: action)
+            button.imagePosition = title == nil ? .imageOnly : .imageLeading
+            button.imageHugsTitle = true
+            button.bezelStyle = .push
+            button.controlSize = .large
+            button.font = Theme.rounded(13, .medium)
+        }
+        button.toolTip = toolTip
+        buttons[id] = button
+
         let item = NSToolbarItem(itemIdentifier: id)
-        item.label = label
-        item.paletteLabel = label
+        item.label = title ?? ""
+        item.paletteLabel = title ?? ""
         item.toolTip = toolTip
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
-        item.isBordered = true
-        item.autovalidates = false
-        item.target = self
-        item.action = action
+        item.view = button
         return item
+    }
+
+    private func setTitle(_ title: String, for id: NSToolbarItem.Identifier) {
+        if let pill = buttons[id] as? PillButton {
+            pill.text = title
+        } else {
+            buttons[id]?.title = title
+        }
     }
 }
 
 private extension NSToolbarItem.Identifier {
     static let branch = Self("branch")
+    static let status = Self("status")
+    static let actions = Self("actions")
     static let newBranch = Self("newBranch")
     static let commit = Self("commit")
     static let getLatest = Self("getLatest")

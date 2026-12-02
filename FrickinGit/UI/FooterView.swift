@@ -9,7 +9,7 @@ final class FooterView: NSView {
         super.init(frame: frameRect)
 
         for label in [primaryLabel, secondaryLabel] {
-            label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            label.font = Theme.rounded(NSFont.smallSystemFontSize, .medium)
             label.lineBreakMode = .byTruncatingMiddle
             label.translatesAutoresizingMaskIntoConstraints = false
             addSubview(label)
